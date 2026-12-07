@@ -167,7 +167,7 @@ void SparseSetShrinkToFit(struct SparseSet* set)
 	//to get this ID we need to do a reverse engineer of the original scale, which gets
 	//reallocated by id * 3 * sizeof(size_t) upon resizing.
 	//sizeof(size_t) * id * 3
-	newSize = set->logicalToPhysicalArrLen / 3;
+	newSize = set->logicalToPhysicalArrLen > sizeof(size_t) * 3 ? set->logicalToPhysicalArrLen / 3 : sizeof(size_t) * 3;
 	//This should get us the perfect shrank size.
 
 	ptr = realloc(set->logicalToPhysical, newSize);
