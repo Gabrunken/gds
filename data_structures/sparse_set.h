@@ -9,17 +9,21 @@
 struct SparseSet
 {
     void* data;
-    size_t valueSize;
-    size_t dataLen;
-    size_t dataArrLen;
+    size_t valueSize; //Size of an element
+    size_t dataLen; //Element count
+    size_t dataArrLen; //Data buffer capacity
     size_t* logicalToPhysical;
-    size_t logicalToPhysicalArrLen;
-    size_t* physicalToLogical;
+    size_t logicalToPhysicalArrLen; //LogicalToPhysical buffer capacity
+    size_t* physicalToLogical; //This buffer's capacity is exactly:
+    				           //dataArrLen / valueSize (so the data buffer's element capacity) * size_t (pretty obvious)
 };
 
 //Data must be an element of size "valueSize"
 void SparseSetAddElement(struct SparseSet* set, size_t id, void* data);
 void SparseSetRemoveElement(struct SparseSet* set, size_t id);
+
+void SparseSetShrinkToFit(struct SparseSet* set);
+
 //Returns NULL if the element is not present in the set
 void* SparseSetGetElement(struct SparseSet* set, size_t id);
 void SparseSetCreate(struct SparseSet* set, size_t initialElementCount, size_t elementSize);
@@ -73,15 +77,15 @@ void SparseSetCreate(struct SparseSet* set, size_t initialElementCount, size_t e
     if (initialElementCount == 0) initialElementCount++;
 
     set->data = malloc(initialElementCount * elementSize);
-    EXPECT(set->data, "malloc failed");
+    EXPECT(set->data, "SparseSetCreate malloc failed");
     set->dataArrLen = initialElementCount * elementSize;
 
     set->logicalToPhysical = malloc((initialElementCount + 1000) * sizeof(size_t)); /*Minimum floor for allocation*/
-    EXPECT(set->logicalToPhysical, "malloc failed");
+    EXPECT(set->logicalToPhysical, "SparseSetCreate malloc failed");
     set->logicalToPhysicalArrLen = (initialElementCount + 1000) * sizeof(size_t);
 
     set->physicalToLogical = malloc(initialElementCount * sizeof(size_t));
-    EXPECT(set->physicalToLogical, "malloc failed");
+    EXPECT(set->physicalToLogical, "SparseSetCreate malloc failed");
 }
 
 void SparseSetFree(struct SparseSet* set)
@@ -118,21 +122,21 @@ void SparseSetAddElement(struct SparseSet* set, size_t id, void* val)
     if (set->dataLen >= set->dataArrLen / set->valueSize)
     {
         void* ptr = realloc(set->data, set->dataArrLen * 3);
-        EXPECT(ptr, "realloc failed");
+        EXPECT(ptr, "SparseSetAddElement realloc failed");
         set->data = ptr;
         set->dataArrLen *= 3;
 
         ptr = realloc(set->physicalToLogical, (set->dataArrLen / set->valueSize) * sizeof(size_t));
-        EXPECT(ptr, "realloc failed");
+        EXPECT(ptr, "SparseSetAddElement realloc failed");
         set->physicalToLogical = ptr;
     }
 
     if (id >= set->logicalToPhysicalArrLen / sizeof(size_t))
     {
-        void* ptr = realloc(set->logicalToPhysical, set->logicalToPhysicalArrLen + sizeof(size_t) * id);
-        EXPECT(ptr, "realloc failed");
+        void* ptr = realloc(set->logicalToPhysical, sizeof(size_t) * id * 3);
+        EXPECT(ptr, "SparseSetAddElement realloc failed");
         set->logicalToPhysical = ptr;
-        set->logicalToPhysicalArrLen += sizeof(size_t) * id;
+        set->logicalToPhysicalArrLen += sizeof(size_t) * id * 3;
     }
 
     memcpy((char*)set->data + (set->dataLen * set->valueSize), val, set->valueSize);
@@ -141,6 +145,35 @@ void SparseSetAddElement(struct SparseSet* set, size_t id, void* val)
     set->physicalToLogical[set->dataLen] = id;
 
     set->dataLen++;
+}
+
+void SparseSetShrinkToFit(struct SparseSet* set)
+{
+	EXPECT(set, "SparseSetShrinkToFit: set is NULL");
+
+	size_t newSize;
+
+	newSize = set->dataLen > 0 ? set->dataLen * set->valueSize : set->valueSize;
+	void* ptr = realloc(set->data, newSize);
+	EXPECT(ptr, "SparseSetShrinkToFit: realloc failed");
+	set->data = ptr;
+	set->dataArrLen = newSize;
+
+	ptr = realloc(set->physicalToLogical, (set->dataArrLen / set->valueSize) * sizeof(size_t));
+	EXPECT(ptr, "SparseSetShrinkToFit: realloc failed");
+	set->physicalToLogical = ptr;
+
+	//fitting this logicalToPhysical buffer's to the biggest ID it has seen.
+	//to get this ID we need to do a reverse engineer of the original scale, which gets
+	//reallocated by id * 3 * sizeof(size_t) upon resizing.
+	//sizeof(size_t) * id * 3
+	newSize = set->logicalToPhysicalArrLen / 3;
+	//This should get us the perfect shrank size.
+
+	ptr = realloc(set->logicalToPhysicalArrLen, newSize);
+	EXPECT(ptr, "SparseSetShrinkToFit: realloc failed");
+	set->logicalToPhysical = ptr;
+	set->logicalToPhysicalArrLen = newSize;
 }
 
 void SparseSetRemoveElement(struct SparseSet* set, size_t id)
