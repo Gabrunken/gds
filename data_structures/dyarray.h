@@ -19,6 +19,8 @@ typedef struct
 bool DyArrayCreate(dyarray* arr, size_t elementSize, size_t initialElementCapacity);
 void DyArrayFree(dyarray* arr);
 
+void DyArrayShrinkToFit(dyarray* arr);
+
 bool DyArrayCreateInitialized(dyarray* arr, size_t elementSize, size_t initialElementCapacity);
 
 //Copies the element for N bytes, where N is the singular element size.
@@ -218,6 +220,23 @@ bool DyArrayClone(dyarray* original, dyarray* new)
     new->bufCapacity = original->bufCapacity;
 
     return true;
+}
+
+void DyArrayShrinkToFit(dyarray* arr)
+{
+	if (!arr) {printf("DyArrayShrinkToFit ERROR: arr is NULL.\n"); return;}
+	if (!arr->buf) {printf("DyArrayShrinkToFit ERROR: arr.buf is NULL.\n"); return;}
+	if (arr->elementSize == 0) {printf("DyArrayShrinkToFit ERROR: arr.elementSize is 0.\n"); return;}
+
+	size_t newSize = arr->elementCount > 0 ? arr->elementCount * arr->elementSize : arr->elementSize;
+	void* ptr = realloc(arr->buf, newSize);
+
+	if (!ptr) {
+		printf("DyArrayShrinkToFit ERROR: realloc failed.\n");
+		return;
+	}
+
+	arr->buf = ptr;
 }
 
 void DyArraySerialize(dyarray* arr, FILE* file)
