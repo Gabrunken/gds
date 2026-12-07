@@ -170,7 +170,7 @@ void SparseSetShrinkToFit(struct SparseSet* set)
 	newSize = set->logicalToPhysicalArrLen / 3;
 	//This should get us the perfect shrank size.
 
-	ptr = realloc(set->logicalToPhysicalArrLen, newSize);
+	ptr = realloc(set->logicalToPhysical, newSize);
 	EXPECT(ptr, "SparseSetShrinkToFit: realloc failed");
 	set->logicalToPhysical = ptr;
 	set->logicalToPhysicalArrLen = newSize;
